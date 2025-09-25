@@ -39,7 +39,7 @@ type Fork struct {
 }
 
 func philosopher(id int, leftFork, rightFork *Fork, waiterChan chan WaiterRequest, wg *sync.WaitGroup) {
-	defer wg.Done()  //decrements the waitgroup task counter.
+	defer wg.Done() //decrements the waitgroup task counter.
 
 	timesEaten := 0
 	var leftChannel chan bool = make(chan bool)
@@ -59,10 +59,10 @@ func philosopher(id int, leftFork, rightFork *Fork, waiterChan chan WaiterReques
 
 		success := false
 		//If id is even request left fork first, otherwise request right fork first.
-		/* This is why the program doesn't deadlock, 
-		it will prevent all philosophers from picking up the same fork at the same time. 
-		Thus no circular wait and no deadlocks*/	
-		if id%2 == 0 { 	//Even
+		/* This is why the program doesn't deadlock,
+		it will prevent all philosophers from picking up the same fork at the same time.
+		Thus no circular wait and no deadlocks*/
+		if id%2 == 0 { //Even
 			//Request left fork
 			leftFork.requests <- Request{id, leftChannel}
 			if <-leftChannel {
@@ -76,7 +76,7 @@ func philosopher(id int, leftFork, rightFork *Fork, waiterChan chan WaiterReques
 					leftFork.release <- id
 				}
 			}
-		} else {	//Odd
+		} else { //Odd
 			//Request right fork
 			rightFork.requests <- Request{id, rightChannel}
 			if <-rightChannel {
@@ -111,16 +111,25 @@ func philosopher(id int, leftFork, rightFork *Fork, waiterChan chan WaiterReques
 // Waiter goroutine to ensure fairness
 func waiter(waiterChan chan WaiterRequest, numPhilosophers int) {
 	queue := make([]WaiterRequest, 0) //FIFO queue
-	eating := make(map[int]bool) //Philosophers currently eating
+	eating := make(map[int]bool)
+	eatCounts := make(map[int]int)
 	for {
 		select {
 		case req := <-waiterChan: //Did we get a request to eat?
 			queue = append(queue, req) //Append it to queue
 		default:
-			// Serve philosophers in the queue one at a time.
+			// Serve philosopher with lowest eat count
 			if len(queue) > 0 {
-				req := queue[0] //Get the request from the philosopher 
-				queue = queue[1:] //Remove the request from the queue
+				minIdx := 0
+				minEat := eatCounts[queue[0].philosopherId]
+				for i, r := range queue {
+					if eatCounts[r.philosopherId] < minEat {
+						minEat = eatCounts[r.philosopherId]
+						minIdx = i
+					}
+				}
+				req := queue[minIdx]
+				queue = append(queue[:minIdx], queue[minIdx+1:]...)
 				if !eating[req.philosopherId] { //Is the philosopher currently eating
 					eating[req.philosopherId] = true
 					req.replyChannel <- true //Allow the philosopher to eat
@@ -128,6 +137,7 @@ func waiter(waiterChan chan WaiterRequest, numPhilosophers int) {
 					go func(pid int, reply chan bool) {
 						time.Sleep(250 * time.Millisecond)
 						eating[pid] = false
+						eatCounts[pid]++
 					}(req.philosopherId, req.replyChannel)
 				} else {
 					req.replyChannel <- false //Do not allow the philosopher to eat
