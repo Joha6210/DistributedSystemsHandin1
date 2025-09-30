@@ -118,19 +118,19 @@ func waiter(waiterChan chan WaiterRequest, numPhilosophers int) {
 		case req := <-waiterChan: //Did we get a request to eat?
 			queue = append(queue, req) //Append it to queue
 		default:
-			// Serve philosopher with lowest eat count
+			// Serve philosopher with lowest eat count, who is in the request queue
 			if len(queue) > 0 {
 				minIdx := 0
 				minEat := eatCounts[queue[0].philosopherId]
-				for i, r := range queue {
-					if eatCounts[r.philosopherId] < minEat {
+				for i, r := range queue { //Go trough all of the current request...
+					if eatCounts[r.philosopherId] < minEat { //...and check who has eaten the least amount of times
 						minEat = eatCounts[r.philosopherId]
-						minIdx = i
+						minIdx = i //Get the index of that philosopher
 					}
 				}
 				req := queue[minIdx]
 				queue = append(queue[:minIdx], queue[minIdx+1:]...)
-				if !eating[req.philosopherId] { //Is the philosopher currently eating
+				if !eating[req.philosopherId] { //Is the philosopher currently eating?
 					eating[req.philosopherId] = true
 					req.replyChannel <- true //Allow the philosopher to eat
 					// After a short delay, allow others to eat
